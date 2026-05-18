@@ -105,6 +105,7 @@ public class CrossValidationKNN {
             resultats.ajouterPli(metriques);
             
             System.out.println("Accuracy: " + String.format("%.4f%%", metriques.accuracy * 100));
+            System.out.println(metriques.toString());
             System.out.println();
         }
         
@@ -163,6 +164,97 @@ public class CrossValidationKNN {
             double variance = sommeCarres / metriquesParPli.size();
             return Math.sqrt(variance);
         }
+
+        /**
+         * Récupère toutes les classes observées dans les plis
+         *
+         * @return Ensemble des classes présentes
+         */
+        private Set<String> getToutesClasses() {
+            Set<String> classes = new TreeSet<>();
+            for (IndicateursDePerformances.Metriques metriques : metriquesParPli) {
+                classes.addAll(metriques.classesOrdonnees);
+            }
+            return classes;
+        }
+
+        /**
+         * Calcule la moyenne d'une métrique par classe sur tous les plis
+         *
+         * @param classesOrdonnees Classes à traiter
+         * @param extracteur Fonction pour extraire la métrique d'un pli
+         * @return Carte classe -> moyenne
+         */
+        private Map<String, Double> moyenneParClasse(Set<String> classesOrdonnees,
+                                                     java.util.function.Function<IndicateursDePerformances.Metriques, Map<String, Double>> extracteur) {
+            Map<String, Double> resultats = new LinkedHashMap<>();
+            for (String classe : classesOrdonnees) {
+                double somme = 0.0;
+                for (IndicateursDePerformances.Metriques metriques : metriquesParPli) {
+                    somme += extracteur.apply(metriques).getOrDefault(classe, 0.0);
+                }
+                resultats.put(classe, somme / metriquesParPli.size());
+            }
+            return resultats;
+        }
+
+        /**
+         * Agrège les matrices de confusion de tous les plis
+         *
+         * @return Matrice de confusion totale
+         */
+        private Map<String, Map<String, Integer>> getMatriceConfusionTotale() {
+            Set<String> classes = getToutesClasses();
+            Map<String, Map<String, Integer>> totale = new LinkedHashMap<>();
+
+            for (String classeReelle : classes) {
+                Map<String, Integer> ligne = new LinkedHashMap<>();
+                for (String classePredite : classes) {
+                    ligne.put(classePredite, 0);
+                }
+                totale.put(classeReelle, ligne);
+            }
+
+            for (IndicateursDePerformances.Metriques metriques : metriquesParPli) {
+                for (String classeReelle : metriques.classesOrdonnees) {
+                    Map<String, Integer> ligne = metriques.matriceConfusion.getOrDefault(classeReelle, Collections.emptyMap());
+                    Map<String, Integer> ligneTotale = totale.get(classeReelle);
+                    for (String classePredite : metriques.classesOrdonnees) {
+                        int valeur = ligne.getOrDefault(classePredite, 0);
+                        ligneTotale.put(classePredite, ligneTotale.getOrDefault(classePredite, 0) + valeur);
+                    }
+                }
+            }
+
+            return totale;
+        }
+
+        /**
+         * Formate une matrice de confusion pour affichage
+         *
+         * @param matrice Matrice à afficher
+         * @return Texte formaté
+         */
+        private String formaterMatriceConfusion(Map<String, Map<String, Integer>> matrice) {
+            Set<String> classes = matrice.keySet();
+            StringBuilder sb = new StringBuilder();
+            sb.append("\nMatrice de confusion globale :\n");
+            sb.append(String.format("%-20s", "Réel\\Prédit"));
+            for (String classe : classes) {
+                sb.append(String.format("%-20s", classe));
+            }
+            sb.append("\n");
+
+            for (String classeReelle : classes) {
+                sb.append(String.format("%-20s", classeReelle));
+                Map<String, Integer> ligne = matrice.getOrDefault(classeReelle, Collections.emptyMap());
+                for (String classePredite : classes) {
+                    sb.append(String.format("%-20d", ligne.getOrDefault(classePredite, 0)));
+                }
+                sb.append("\n");
+            }
+            return sb.toString();
+        }
         
         /**
          * Affiche un résumé des résultats
@@ -172,6 +264,23 @@ public class CrossValidationKNN {
             System.out.println("Accuracy moyenne: " + String.format("%.4f%%", getAccuracyMoyenne() * 100));
             System.out.println("Écart-type: " + String.format("%.4f%%", getAccuracyEcartType() * 100));
             System.out.println("Nombre de plis: " + nbPlis);
+
+            Set<String> classes = getToutesClasses();
+            if (!classes.isEmpty()) {
+                System.out.println("\nMétriques moyennes par classe :");
+                Map<String, Double> precisionMoyenne = moyenneParClasse(classes, m -> m.precision);
+                Map<String, Double> rappelMoyen = moyenneParClasse(classes, m -> m.rappel);
+                Map<String, Double> fMesureMoyenne = moyenneParClasse(classes, m -> m.fMesure);
+
+                for (String classe : classes) {
+                    System.out.println("Classe: " + classe);
+                    System.out.println("  Précision moyenne: " + String.format("%.4f", precisionMoyenne.getOrDefault(classe, 0.0)));
+                    System.out.println("  Rappel moyen:     " + String.format("%.4f", rappelMoyen.getOrDefault(classe, 0.0)));
+                    System.out.println("  F-mesure moyenne: " + String.format("%.4f", fMesureMoyenne.getOrDefault(classe, 0.0)));
+                }
+
+                System.out.println(formaterMatriceConfusion(getMatriceConfusionTotale()));
+            }
         }
     }
 }

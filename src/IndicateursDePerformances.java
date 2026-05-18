@@ -15,6 +15,8 @@ public class IndicateursDePerformances {
         public Map<String, Double> precision;  // Précision par classe
         public Map<String, Double> rappel;     // Rappel par classe
         public Map<String, Double> fMesure;    // F-mesure par classe
+        public Map<String, Map<String, Integer>> matriceConfusion; // Matrice de confusion
+        public List<String> classesOrdonnees; // Liste ordonnée des classes
         
         /**
          * Constructeur
@@ -23,6 +25,35 @@ public class IndicateursDePerformances {
             this.precision = new HashMap<>();
             this.rappel = new HashMap<>();
             this.fMesure = new HashMap<>();
+            this.matriceConfusion = new LinkedHashMap<>();
+            this.classesOrdonnees = new ArrayList<>();
+        }
+
+        /**
+         * Construit une représentation textuelle de la matrice de confusion
+         *
+         * @return La matrice de confusion formatée en texte
+         */
+        private String formaterMatriceConfusion() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("\nMatrice de confusion :\n");
+            sb.append(String.format("%-20s", "Réel\\Prédit"));
+
+            for (String classe : classesOrdonnees) {
+                sb.append(String.format("%-20s", classe));
+            }
+            sb.append("\n");
+
+            for (String classeReelle : classesOrdonnees) {
+                sb.append(String.format("%-20s", classeReelle));
+                Map<String, Integer> ligne = matriceConfusion.getOrDefault(classeReelle, Collections.emptyMap());
+                for (String classePredite : classesOrdonnees) {
+                    sb.append(String.format("%-20d", ligne.getOrDefault(classePredite, 0)));
+                }
+                sb.append("\n");
+            }
+
+            return sb.toString();
         }
         
         /**
@@ -40,6 +71,10 @@ public class IndicateursDePerformances {
                 sb.append(String.format("  Précision: %.4f\n", precision.getOrDefault(classe, 0.0)));
                 sb.append(String.format("  Rappel:    %.4f\n", rappel.getOrDefault(classe, 0.0)));
                 sb.append(String.format("  F-mesure:  %.4f\n", fMesure.getOrDefault(classe, 0.0)));
+            }
+
+            if (!classesOrdonnees.isEmpty()) {
+                sb.append(formaterMatriceConfusion());
             }
             
             return sb.toString();
@@ -105,14 +140,23 @@ public class IndicateursDePerformances {
         metriques.accuracy = calculerAccuracy(reelles, predites);
         
         // Récupérer toutes les classes uniques
-        Set<String> classes = new HashSet<>(reelles);
+        Set<String> classes = new TreeSet<>(reelles);
         classes.addAll(predites);
+        metriques.classesOrdonnees.addAll(classes);
         
         // Calculer la matrice de confusion
         Map<String, Map<String, Integer>> matrice = calculerMatriceConfusion(reelles, predites);
+        for (String classeReelle : metriques.classesOrdonnees) {
+            Map<String, Integer> ligne = new LinkedHashMap<>();
+            Map<String, Integer> ligneSource = matrice.getOrDefault(classeReelle, Collections.emptyMap());
+            for (String classePredite : metriques.classesOrdonnees) {
+                ligne.put(classePredite, ligneSource.getOrDefault(classePredite, 0));
+            }
+            metriques.matriceConfusion.put(classeReelle, ligne);
+        }
         
         // Calculer les métriques pour chaque classe
-        for (String classe : classes) {
+        for (String classe : metriques.classesOrdonnees) {
             int tp = 0;  // True Positive
             int fp = 0;  // False Positive
             int fn = 0;  // False Negative

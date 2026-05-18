@@ -24,24 +24,29 @@ Le projet contient les classes suivantes :
 - Classe interne `DistanceInstance` pour stocker les distances
 - Retourne une liste triée des distances
 
-### 4. **ClasseInstance.java**
+### 4. **DistanceComparator.java**
+- Implémente `Comparator<Dist_InstanceToInstance.DistanceInstance>`
+- Trie les distances du plus petit au plus grand
+- Peut être utilisé avec `Collections.sort(...)`
+
+### 5. **ClasseInstance.java**
 - Classifie une instance en utilisant le vote majoritaire
 - Prend en compte les k plus proches voisins
 - Supporte la classification de plusieurs instances
 
-### 5. **IndicateursDePerformances.java**
+### 6. **IndicateursDePerformances.java**
 - Calcule l'accuracy (taux de bonnes prédictions)
 - Calcule la précision, rappel et F-mesure pour chaque classe
 - Classe interne `Metriques` pour stocker les résultats
 - Crée une matrice de confusion
 
-### 6. **CrossValidationKNN.java**
+### 7. **CrossValidationKNN.java**
 - Implémente la validation croisée k-fold stratifiée
 - Divise les données en k plis
 - Maintient les proportions des classes dans chaque pli
 - Calcule les statistiques moyennes
 
-### 7. **kPPV2.java** (Classe Principale)
+### 8. **kPPV2.java** (Classe Principale)
 - Orchestre l'exécution complète
 - Charge le dataset
 - Effectue la validation croisée
@@ -68,6 +73,7 @@ Le projet contient les classes suivantes :
 
 2. **Ajouter les fichiers**
    - Copier tous les fichiers .java dans le dossier `src`
+   - Vérifier que chaque fichier commence par `package src;`
    - Placer le fichier `iris.arff` à la racine du projet
 
 3. **Compiler**
@@ -90,6 +96,8 @@ private static final int K = 3;
 // Nombre de plis pour la validation croisée (par défaut: 5)
 private static final int NB_PLIS = 5;
 ```
+
+La classe `DistanceComparator` est utilisée pour trier les objets `DistanceInstance` par distance croissante lors du calcul des voisins les plus proches.
 
 ## Format du Fichier ARFF
 
@@ -118,6 +126,8 @@ L'exécution affiche :
 - Classes présentes
 - Résultats pour chaque pli de validation croisée
 - Accuracy moyenne et écart-type final
+- Précision, rappel et F-mesure moyennes par classe
+- Matrice de confusion globale
 
 Exemple de sortie :
 ```
@@ -156,6 +166,7 @@ testerAvecEnsemblesPersonnalises("chemin/train.arff", "chemin/test.arff");
 - **Précision** : TP / (TP + FP) - Exactitude pour une classe
 - **Rappel** : TP / (TP + FN) - Complétude pour une classe
 - **F-mesure** : 2 × (Précision × Rappel) / (Précision + Rappel)
+- **Matrice de confusion** : tableau réel/prédit qui montre où le modèle se trompe
 
 Où :
 - TP (True Positive) : Correctement classé en la classe
@@ -175,3 +186,11 @@ Où :
 - L'algorithme utilise la distance euclidienne
 - La validation croisée est stratifiée (préserve les proportions de classes)
 - Les votes égaux utilisent la première classe rencontrée
+- Le projet est organisé dans le package `src`
+
+## Commandes utiles
+
+```bash
+javac -d bin src/*.java
+java -cp bin src.kPPV2
+```
